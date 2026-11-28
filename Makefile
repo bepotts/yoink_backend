@@ -8,7 +8,7 @@ ACT_SECURITY_FLAGS ?= --workflows .github/workflows/security.yml --container-arc
 # Keeps local application configuration and credentials out of simulated CI jobs.
 ACT_INPUTS := --env-file /dev/null --secret-file /dev/null --var-file /dev/null --input-file /dev/null
 
-.PHONY: act-list act-check act-docker act-secrets act-ci migrate migration-check help install run dev check lint format-check typecheck format test build docker-build docker-start docker-start-production docker-down-production docker-logs-production docker-up docker-down docker-logs
+.PHONY: act-list act-check act-docker act-secrets act-ci migrate migration-check help install run dev check lint format-check typecheck format test test-failed build docker-build docker-start docker-start-production docker-down-production docker-logs-production docker-up docker-down docker-logs
 
 help:
 	@printf '%s\n' \
@@ -28,6 +28,7 @@ help:
 	  'typecheck     Run strict mypy checks' \
 	  'format        Apply lint fixes and formatting' \
 	  'test          Run tests with coverage' \
+	  'test-failed   Rerun last failed tests with detailed failure output' \
 	  'build         Build wheel and source distribution' \
 	  'docker-build  Build the Docker image' \
 	  'docker-start  Build, migrate, and start the API in Docker' \
@@ -64,6 +65,10 @@ format:
 
 test:
 	uv run --locked pytest
+
+# Reruns cached failures with full tracebacks and locals, skipping coverage requirements.
+test-failed:
+	uv run --locked pytest --lf --last-failed-no-failures=none -vv --tb=long --showlocals --no-cov
 
 build:
 	uv build

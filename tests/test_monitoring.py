@@ -1,9 +1,12 @@
 # Verifies monitoring stays optional and uses deployment-specific settings.
 """Tests for Sentry initialization without sending telemetry."""
 
-from unittest.mock import patch
+import logging
+from unittest.mock import Mock, patch
 
 import pytest
+from sentry_sdk import Client
+from sentry_sdk.transport import Transport
 
 from yoink_backend.observability.monitoring import configure_sentry
 
@@ -33,7 +36,15 @@ def test_configuration(
     assert options["environment"] == environment
     assert options["traces_sample_rate"] == rate
     assert options["release"] == (release or "yoink-backend@0.1.0")
-    assert options["enable_logs"] is False
-    assert options["data_collection"] == {"user_info": False, "http_bodies": []}
-    assert options["include_local_variables"] is False
+    assert options["data_collection"] == {
+        "user_info": False,
+        "http_bodies": [],
+        "stack_frame_variables": False,
+    }
     assert options["max_request_body_size"] == "never"
+    integration = options["integrations"][0]
+    assert integration._logs_handler is None
+    assert integration._event_handler.level == logging.ERROR
+    assert integration._breadcrumb_handler.level == logging.INFO
+    with Client(**options, default_integrations=False, transport=Mock(spec=Transport)):
+        pass
