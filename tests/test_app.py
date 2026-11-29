@@ -1,4 +1,4 @@
-# Verifies HTTP health reporting and generated API documentation.
+# Verifies HTTP health and version reporting and generated API documentation.
 """Tests for the FastAPI application."""
 
 from collections.abc import Iterator
@@ -27,6 +27,15 @@ def test_health() -> None:
     assert response.json() == {"status": "ok"}
 
 
+# Checks that the version endpoint reports the running application's version.
+def test_version() -> None:
+    """Verify the public version response matches the application's metadata."""
+    with TestClient(app) as client:
+        response = client.get("/version")
+    assert response.status_code == 200
+    assert response.json() == {"version": app.version}
+
+
 # Checks that interactive API documentation and the schema are available.
 def test_documentation() -> None:
     """Verify the documented health route is discoverable."""
@@ -34,6 +43,7 @@ def test_documentation() -> None:
         assert client.get("/docs").status_code == 200
         schema = client.get("/openapi.json").json()
     assert "/health" in schema["paths"]
+    assert "/version" in schema["paths"]
 
 
 # Verifies startup invokes the connection test before the app serves requests.

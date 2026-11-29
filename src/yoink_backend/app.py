@@ -1,4 +1,4 @@
-# Defines the FastAPI application and its health endpoint.
+# Defines the FastAPI application, lifecycle, and router registration.
 """HTTP API for Yoink backend services."""
 
 from collections.abc import AsyncGenerator
@@ -15,6 +15,7 @@ from yoink_backend.observability.client_logs import router as logs_router
 from yoink_backend.observability.cloudwatch import close_cloudwatch_logging
 from yoink_backend.observability.logging import configure_logging, log_request
 from yoink_backend.observability.monitoring import configure_sentry
+from yoink_backend.system import router as system_router
 from yoink_backend.uploads import check_s3_connection, router
 
 load_dotenv(".env.local")
@@ -51,10 +52,4 @@ app = FastAPI(
 app.middleware("http")(log_request)
 app.include_router(router)
 app.include_router(logs_router)
-
-
-# Reports readiness for container health checks and monitoring.
-@app.get("/health")
-def health() -> dict[str, str]:
-    """Return the service's health status."""
-    return {"status": "ok"}
+app.include_router(system_router)
