@@ -9,6 +9,7 @@ ACT_SECURITY_FLAGS ?= --workflows .github/workflows/security.yml --container-arc
 ACT_INPUTS := --env-file /dev/null --secret-file /dev/null --var-file /dev/null --input-file /dev/null
 
 .PHONY: act-list act-check act-docker act-secrets act-ci migrate migration-check help install run dev check lint format-check typecheck format test test-failed build docker-build docker-start docker-start-production docker-down-production docker-logs-production docker-up docker-down docker-logs
+.PHONY: version-major version-minor version-patch
 
 help:
 	@printf '%s\n' \
@@ -30,6 +31,9 @@ help:
 	  'test          Run tests with coverage' \
 	  'test-failed   Rerun last failed tests with detailed failure output' \
 	  'build         Build wheel and source distribution' \
+	  'version-major Bump the major version and reset minor and patch' \
+	  'version-minor Bump the minor version and reset patch' \
+	  'version-patch Bump the patch version' \
 	  'docker-build  Build the Docker image' \
 	  'docker-start  Build, migrate, and start the API in Docker' \
 	  'docker-start-production Build, migrate, and start using Amazon RDS' \
@@ -72,6 +76,18 @@ test-failed:
 
 build:
 	uv build
+
+# Bumps the major version and synchronizes the lockfile and installed package.
+version-major:
+	uv version --bump major
+
+# Bumps the minor version and synchronizes the lockfile and installed package.
+version-minor:
+	uv version --bump minor
+
+# Bumps the patch version and synchronizes the lockfile and installed package.
+version-patch:
+	uv version --bump patch
 
 docker-build:
 	docker compose build
