@@ -3,6 +3,7 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from importlib.metadata import version
 
 import structlog
 from dotenv import load_dotenv
@@ -44,7 +45,9 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None]:
         await run_in_threadpool(close_cloudwatch_logging)
 
 
-app = FastAPI(title="Yoink Backend", version="0.1.0", lifespan=lifespan)
+app = FastAPI(
+    title="Yoink Backend", version=version("yoink-backend"), lifespan=lifespan
+)
 app.middleware("http")(log_request)
 app.include_router(router)
 app.include_router(logs_router)
