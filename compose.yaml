@@ -32,6 +32,7 @@ services:
       APP_ENV: development
       DATABASE_DEV_URL: ${DATABASE_DEV_URL:?Set DATABASE_DEV_URL in your ignored env file}
       DATABASE_DEV_ADMIN_URL: ${DATABASE_DEV_ADMIN_URL:?Set DATABASE_DEV_ADMIN_URL in your ignored env file}
+      DATABASE_DEV_MIGRATOR_URL: ${DATABASE_DEV_MIGRATOR_URL:-}
     depends_on:
       postgres:
         condition: service_healthy

@@ -86,3 +86,52 @@ def test_runtime_permissions_sql(
     assert "NOCREATEROLE NOINHERIT" in sql
     assert "rolsuper OR rolreplication OR rolbypassrls" in sql
     assert "ALTER DEFAULT PRIVILEGES" in sql
+
+
+# Verifies each SQL preview provisions only its selected environment's non-login roles.
+@pytest.mark.parametrize(
+    "environment,suffix", [("development", "dev"), ("production", "prod")]
+)
+def test_database_users_sql(
+    monkeypatch: pytest.MonkeyPatch, environment: str, suffix: str
+) -> None:
+    """Keep credentials out of previews and preserve separate privilege levels."""
+    monkeypatch.setenv("APP_ENV", environment)
+    for kind in ("ADMIN", "MIGRATOR", "READONLY"):
+        monkeypatch.setenv(
+            f"DATABASE_{suffix.upper()}_{kind}_PASSWORD", "private-secret"
+        )
+    output = io.StringIO()
+    config = Config(str(ROOT / "alembic.ini"), output_buffer=output)
+    command.upgrade(config, "0002:head", sql=True)
+    sql = output.getvalue()
+    prefix = f"yoink_{suffix}"
+    other = "yoink_prod_" if suffix == "dev" else "yoink_dev_"
+    for kind in ("admin", "migrator", "readonly"):
+        assert f"CREATE ROLE {prefix}_{kind} NOLOGIN" in sql
+    assert other not in sql
+    assert "private-secret" not in sql
+    assert "PASSWORD" not in sql
+    assert f"OWNER TO {prefix}_migrator" in sql
+    assert f"GRANT {prefix}_migrator TO {prefix}_admin WITH ADMIN OPTION" in sql
+    assert f"GRANT SELECT ON TABLES TO {prefix}_readonly" in sql
+    assert f"GRANT SELECT, INSERT ON TABLES TO {prefix}_runtime" in sql
+    assert "item.relname <> 'alembic_version'" in sql
+    assert "NOSUPERUSER NOCREATEDB" in sql
+
+
+# Rejects unsupported environments before generating role names or touching SQL.
+def test_database_users_invalid_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prevent arbitrary environment values from entering generated statements."""
+    revision = runpy.run_path(str(ROOT / "migrations/versions/0003_database_users.py"))
+    monkeypatch.setenv("APP_ENV", "invalid")
+    with pytest.raises(ValueError, match="APP_ENV must be"):
+        revision["upgrade"]()
+
+
+# Keeps ownership-bearing cluster roles intact during an accidental downgrade.
+def test_database_users_downgrade() -> None:
+    """Require manual ownership transfer before removing database roles."""
+    revision = runpy.run_path(str(ROOT / "migrations/versions/0003_database_users.py"))
+    with pytest.raises(RuntimeError, match="irreversible"):
+        revision["downgrade"]()

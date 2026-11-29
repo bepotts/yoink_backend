@@ -33,6 +33,7 @@ services:
       APP_ENV: production
       DATABASE_PROD_URL: ${DATABASE_PROD_URL:?Set DATABASE_PROD_URL to the RDS runtime connection}
       DATABASE_PROD_ADMIN_URL: ${DATABASE_PROD_ADMIN_URL:?Set DATABASE_PROD_ADMIN_URL to the RDS migration connection}
+      DATABASE_PROD_MIGRATOR_URL: ${DATABASE_PROD_MIGRATOR_URL:-}
       PGSSLMODE: verify-full
       PGSSLROOTCERT: /app/certs/global-bundle.pem
     volumes:

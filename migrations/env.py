@@ -5,7 +5,7 @@ import os
 
 from alembic import context
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, pool
+from sqlalchemy import create_engine, pool, text
 from sqlalchemy.engine import make_url
 
 from yoink_backend.models import Base
@@ -35,9 +35,14 @@ def run_migrations_online() -> None:
     settings = DatabaseSettings()
     runtime_url = make_url(str(settings.database_url))
     suffix = "PROD" if settings.app_env == "production" else "DEV"
-    administrator = os.environ.get(f"DATABASE_{suffix}_ADMIN_URL", "")
+    administrator = os.environ.get(
+        f"DATABASE_{suffix}_MIGRATOR_URL", ""
+    ) or os.environ.get(f"DATABASE_{suffix}_ADMIN_URL", "")
     if not administrator:
-        raise ValueError(f"Configure DATABASE_{suffix}_ADMIN_URL for migrations")
+        raise ValueError(
+            f"Configure DATABASE_{suffix}_MIGRATOR_URL or "
+            f"DATABASE_{suffix}_ADMIN_URL for migrations"
+        )
     url = make_url(administrator).set(drivername="postgresql+psycopg")
     if (url.database != runtime_url.database) or (url.host, url.port or 5432) != (
         runtime_url.host,
@@ -58,6 +63,14 @@ def run_migrations_online() -> None:
                 compare_type=True,
             )
             with context.begin_transaction():
+                role = f"yoink_{suffix.lower()}_migrator"
+                if connection.scalar(
+                    text(
+                        "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :role)"
+                    ),
+                    {"role": role},
+                ):
+                    connection.exec_driver_sql(f"SET LOCAL ROLE {role}")
                 context.run_migrations()
     finally:
         engine.dispose()

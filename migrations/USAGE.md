@@ -6,7 +6,7 @@ while existing process environment variables take precedence. `APP_ENV` selects
 
 Each developer runs their own PostgreSQL instance with the same Alembic schema
 and permission rules. Alembic requires an existing database; it does not create
-the database server or database itself. `docker compose up -d postgres` creates
+the database server or database itself. `docker compose --env-file .env.local up -d postgres` creates
 `yoink_development` using the checked-in Compose configuration.
 
 Copy `.env.example` to `.env.local`. Set `DATABASE_DEV_URL` to the runtime login
@@ -26,8 +26,20 @@ Revision `0002` creates or reconciles the runtime login using the password from
 sequences, and read/insert access to future tables created by the migration
 administrator. It removes public database connection/temporary-table access and
 public schema creation access. Runtime users cannot update, delete, create tables,
-or access Alembic's version table. Always run later migrations as the same owner
-so default grants apply. Runtime login creation requires administrator privileges.
+or access Alembic's version table. Runtime login creation requires administrator privileges.
+
+
+Revision `0003` creates admin, migrator, and readonly `NOLOGIN` roles for the
+selected environment. It requires no new passwords. The new role names must not
+already exist. Keep `DATABASE_*_MIGRATOR_URL` empty for this initial upgrade so
+Alembic uses the existing administrator that owns the tables and can create roles.
+
+After provisioning, grant the appropriate roles to separately managed login
+users. Set `DATABASE_*_MIGRATOR_URL` to a login granted the migrator role for later
+migrations. Alembic prefers this URL over `DATABASE_*_ADMIN_URL` and sets the
+selected environment's migrator role when it exists. This preserves ownership
+and default grants for future objects. Do not connect as the `NOLOGIN` role.
+See [Database users and roles](../docs/database-users.md) for names and permissions.
 
 For production, use a separate Amazon RDS for PostgreSQL database and configure `DATABASE_PROD_URL` with
 `yoink_prod_runtime` and a distinct password, plus `DATABASE_PROD_ADMIN_URL` for
@@ -47,7 +59,7 @@ For Docker, runtime and administrator URLs must use `postgres` as the host rathe
 than `localhost`. With shell overrides for those URLs, run migrations before the API:
 
 ```sh
-docker compose run --rm migrate
+docker compose --env-file .env.local run --rm migrate
 ```
 
 After changing ORM models, generate and review a revision, then apply it:
@@ -67,6 +79,7 @@ should use `make migrate` directly.
 To preview SQL without connecting, run `uv run --locked alembic upgrade head --sql`.
 The preview contains no passwords. Before executing exported SQL, an administrator
 must set `yoink.runtime_password` in the same transaction as revision `0002`.
+Revision `0003` creates permission roles without passwords.
 
 ## Production Docker with Amazon RDS
 
@@ -85,7 +98,7 @@ mkdir -p certs
 curl -fsSL https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o certs/global-bundle.pem
 ```
 
-Set `DATABASE_PROD_URL` and `DATABASE_PROD_ADMIN_URL` in `.env` or the process
+Set `DATABASE_PROD_URL` and `DATABASE_PROD_ADMIN_URL` in `.env.local` or the process
 environment to the RDS endpoint/database, each with
 `?sslmode=verify-full&sslrootcert=/app/certs/global-bundle.pem`. The production
 container mounts the CA directory read-only and defaults to verified TLS.
@@ -103,10 +116,10 @@ provision AWS resources or start the development PostgreSQL container.
 
 Docker passes administrator URLs only to the one-off `migrate` service. The API
 receives an explicit list of runtime settings for its selected environment; it
-does not import the complete `.env` file. Compose reads `.env` for interpolation;
-use `docker compose --env-file .env.local ...` when using `.env.local` instead.
+does not import the complete `.env.local` file. The Docker Make commands pass
+`--env-file .env.local` to Compose for interpolation.
 
 Database URLs and `POSTGRES_PASSWORD` have no checked-in Docker defaults. Set them
-in ignored `.env` (or pass `--env-file .env.local`). Use `postgres` as the URL host
+in ignored `.env.local`. Use `postgres` as the URL host
 inside Docker and match `POSTGRES_PASSWORD` to the administrator URL password.
 Changing this variable does not rotate passwords in an existing PostgreSQL volume.

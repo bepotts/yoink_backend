@@ -24,15 +24,15 @@ or check [service health](http://localhost:8000/health). Stop with Ctrl+C.
 
 ## S3 uploads
 
-Copy `.env.example` to `.env`. Set `APP_ENV=development` (the default) or
+Copy `.env.example` to `.env.local`. Set `APP_ENV=development` (the default) or
 `APP_ENV=production`. Configure `S3_DEV_BUCKET`, `S3_DEV_REGION`, and optional
 `S3_DEV_PREFIX` for development; use `S3_PROD_BUCKET`, `S3_PROD_REGION`, and
 `S3_PROD_PREFIX` for production. Use different buckets for each environment.
 Missing settings never fall back to the other environment. Existing
 `S3_BUCKET`, `S3_REGION`, and `S3_PREFIX` settings are replaced by these names.
 Supply AWS credentials there or use the standard AWS credential
-chain (such as a local profile or an IAM role). Never commit `.env`.
-Local runs also load `.env.local`, with process environment values taking priority.
+chain (such as a local profile or an IAM role). Never commit `.env.local`.
+Process environment values take priority over `.env.local`.
 Restart the backend after changing settings.
 
 Startup checks access to the active bucket with S3 `HeadBucket` and fails if
@@ -55,7 +55,7 @@ make docker-start
 ```
 
 The command builds the image, starts PostgreSQL, applies Alembic migrations, and
-starts the API in the background. Configure `.env` first, including S3 access and
+starts the API in the background. Configure `.env.local` first, including S3 access and
 the runtime/administrator database URLs described in [migration setup](migrations/USAGE.md).
 For Compose, database URLs use host `postgres`; keep local port 5432 available.
 

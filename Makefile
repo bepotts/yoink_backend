@@ -10,6 +10,7 @@ ACT_INPUTS := --env-file /dev/null --secret-file /dev/null --var-file /dev/null 
 
 .PHONY: act-list act-check act-docker act-secrets act-ci migrate migration-check help install run dev check lint format-check typecheck format test test-failed build docker-build docker-start docker-start-production docker-down-production docker-logs-production docker-up docker-down docker-logs
 .PHONY: version-major version-minor version-patch
+.PHONY: migrate-dev migrate-production
 
 # Names local Docker images with the package version and current commit.
 docker-build docker-start docker-start-production docker-up: export YOINK_IMAGE = yoink-backend:$(shell python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')-$(shell git rev-parse --short=12 HEAD)
@@ -23,6 +24,8 @@ help:
 	  'act-ci        Run the full GitHub Actions workflow with act' \
 	  'install       Install locked development dependencies' \
 	  'migrate       Apply migrations to the APP_ENV-selected database' \
+	  'migrate-dev   Apply migrations to the development database' \
+	  'migrate-production Apply migrations to the production database' \
 	  'migration-check Check ORM models against the migrated schema' \
 	  'run           Start the API on port 8000' \
 	  'dev           Start the API with automatic reload' \
@@ -93,40 +96,48 @@ version-patch:
 	uv version --bump patch
 
 docker-build:
-	docker compose build
+	docker compose --env-file .env.local build
 
 # Builds the API, prepares its database, and waits until the service is healthy.
 docker-start:
-	docker compose build backend migrate
-	docker compose up --detach --wait postgres
-	docker compose run --rm --no-deps migrate
-	docker compose up --detach --wait backend
+	docker compose --env-file .env.local build backend migrate
+	docker compose --env-file .env.local up --detach --wait postgres
+	docker compose --env-file .env.local run --rm --no-deps migrate
+	docker compose --env-file .env.local up --detach --wait backend
 
 # Starts only the API and applies migrations to the configured RDS database.
 docker-start-production:
-	docker compose -f compose.production.yaml build backend migrate
-	docker compose -f compose.production.yaml run --rm --no-deps migrate
-	docker compose -f compose.production.yaml up --detach --wait backend
+	docker compose --env-file .env.local -f compose.production.yaml build backend migrate
+	docker compose --env-file .env.local -f compose.production.yaml run --rm --no-deps migrate
+	docker compose --env-file .env.local -f compose.production.yaml up --detach --wait backend
 
 # Stops the production API without changing the RDS database.
 docker-down-production:
-	docker compose -f compose.production.yaml down
+	docker compose --env-file .env.local -f compose.production.yaml down
 
 # Follows logs from the production API connected to RDS.
 docker-logs-production:
-	docker compose -f compose.production.yaml logs --follow backend
+	docker compose --env-file .env.local -f compose.production.yaml logs --follow backend
 
 # Preserves the existing startup command with the same migration ordering.
 docker-up: docker-start
 
 docker-down:
-	docker compose down
+	docker compose --env-file .env.local down
 
 docker-logs:
-	docker compose logs --follow backend
+	docker compose --env-file .env.local logs --follow backend
 
 migrate:
 	uv run --locked alembic upgrade head
+
+# Applies pending migrations explicitly to the development database.
+migrate-dev:
+	APP_ENV=development uv run --locked alembic upgrade head
+
+# Applies pending migrations explicitly to the production database.
+migrate-production:
+	APP_ENV=production uv run --locked alembic upgrade head
 
 migration-check:
 	uv run --locked alembic check

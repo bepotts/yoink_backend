@@ -131,12 +131,12 @@ jobs:
           DATABASE_DEV_URL: postgresql://postgres/ci
           DATABASE_DEV_ADMIN_URL: postgresql://postgres/ci
         run: |
-          # CI has no private .env file; supply the required password only for Compose validation.
+          # CI has no private .env.local file; supply the required password only for Compose validation.
           # This does not start PostgreSQL or change any database password.
           POSTGRES_PASSWORD=$(openssl rand -hex 16)
           export POSTGRES_PASSWORD
-          cp .env.example .env
-          docker compose config --quiet
+          cp .env.example .env.local
+          docker compose --env-file .env.local config --quiet
       - name: Build image
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
