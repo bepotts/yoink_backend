@@ -16,6 +16,7 @@ jobs:
   build:
     name: Build Python distributions
     runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
     timeout-minutes: 15
     steps:
       - name: Check out tagged source
@@ -65,6 +66,7 @@ jobs:
     name: Publish GitHub Release
     needs: build
     runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
     timeout-minutes: 10
     permissions:
       contents: write
@@ -90,7 +92,6 @@ jobs:
 
   deploy:
     name: Deploy to ECS
-    if: ${{ !contains(github.ref_name, '-') }}
     needs: build
     permissions:
       contents: read

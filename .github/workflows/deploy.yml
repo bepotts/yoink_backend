@@ -12,9 +12,10 @@ jobs:
   deploy:
     name: Publish image and deploy to ECS
     runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
     timeout-minutes: 30
     concurrency:
-      group: release-ecs-production
+      group: release-ecs-${{ github.ref_name == 'main' && 'production' || 'staging' }}
       cancel-in-progress: false
     permissions:
       contents: read
