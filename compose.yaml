@@ -2,6 +2,7 @@
 services:
   backend:
     build: .
+    image: ${YOINK_IMAGE:-yoink-backend:local}
     environment:
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
@@ -24,6 +25,7 @@ services:
     init: true
   migrate:
     build: .
+    image: ${YOINK_IMAGE:-yoink-backend:local}
     profiles: [migration]
     command: [alembic, upgrade, head]
     environment:

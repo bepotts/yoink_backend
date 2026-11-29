@@ -11,6 +11,9 @@ ACT_INPUTS := --env-file /dev/null --secret-file /dev/null --var-file /dev/null 
 .PHONY: act-list act-check act-docker act-secrets act-ci migrate migration-check help install run dev check lint format-check typecheck format test test-failed build docker-build docker-start docker-start-production docker-down-production docker-logs-production docker-up docker-down docker-logs
 .PHONY: version-major version-minor version-patch
 
+# Names local Docker images with the package version and current commit.
+docker-build docker-start docker-start-production docker-up: export YOINK_IMAGE = yoink-backend:$(shell python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')-$(shell git rev-parse --short=12 HEAD)
+
 help:
 	@printf '%s\n' \
 	  'act-list      List GitHub Actions jobs available locally' \

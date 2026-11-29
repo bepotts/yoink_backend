@@ -138,10 +138,14 @@ jobs:
           cp .env.example .env
           docker compose config --quiet
       - name: Build image
-        run: docker build --tag yoink-backend:ci .
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          image="yoink-backend:$version-$GITHUB_SHA"
+          docker build --tag "$image" .
+          echo "YOINK_IMAGE=$image" >> "$GITHUB_ENV"
       - name: Verify startup fails without S3 configuration
         run: |
-          docker run --detach --name backend-ci yoink-backend:ci
+          docker run --detach --name backend-ci "$YOINK_IMAGE"
           exit_code=$(timeout 30s docker wait backend-ci)
           test "$exit_code" -ne 0
           docker logs backend-ci 2>&1 | grep -F 'Application startup failed'
