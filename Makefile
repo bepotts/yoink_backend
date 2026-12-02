@@ -11,9 +11,13 @@ ACT_INPUTS := --env-file /dev/null --secret-file /dev/null --var-file /dev/null 
 .PHONY: act-list act-check act-docker act-secrets act-ci migrate migration-check help install run dev check lint format-check typecheck format test test-failed build docker-build docker-start docker-start-production docker-down-production docker-logs-production docker-up docker-down docker-logs
 .PHONY: version-major version-minor version-patch
 .PHONY: migrate-dev migrate-production
+.PHONY: docker-push
 
-# Names local Docker images with the package version and current commit.
-docker-build docker-start docker-start-production docker-up: export YOINK_IMAGE = yoink-backend:$(shell python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')-$(shell git rev-parse --short=12 HEAD)
+# Names development images with the project, normalized branch, and latest tag.
+docker-build docker-start docker-up docker-push: export YOINK_IMAGE = $(shell python3 -c 'import re, subprocess, tomllib; project = tomllib.load(open("pyproject.toml", "rb"))["project"]; branch = subprocess.check_output(["git", "branch", "--show-current"], text=True).strip() or subprocess.check_output(["git", "rev-parse", "--short=12", "HEAD"], text=True).strip(); print(project["name"] + "-" + (re.sub(r"[^a-z0-9]+", "-", branch.lower()).strip("-") or "detached") + ":latest")')
+
+# Preserves version-and-commit image names for production builds.
+docker-start-production: export YOINK_IMAGE = yoink-backend:$(shell python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')-$(shell git rev-parse --short=12 HEAD)
 
 help:
 	@printf '%s\n' \
@@ -41,6 +45,7 @@ help:
 	  'version-minor Bump the minor version and reset patch' \
 	  'version-patch Bump the patch version' \
 	  'docker-build  Build the Docker image' \
+	  'docker-push   Upload the development image using ECR_REPOSITORY_URI in .env.local' \
 	  'docker-start  Build, migrate, and start the API in Docker' \
 	  'docker-start-production Build, migrate, and start using Amazon RDS' \
 	  'docker-down-production Stop the production API' \
@@ -97,6 +102,18 @@ version-patch:
 
 docker-build:
 	docker compose --env-file .env.local build
+
+# Authenticates to ECR and uploads the existing development image with only the latest tag.
+docker-push:
+	@set -eu; \
+	repository=$$(uv run --locked python -c 'from dotenv import dotenv_values; print(dotenv_values(".env.local").get("ECR_REPOSITORY_URI") or "")'); \
+	test -n "$$repository" || { echo 'Set ECR_REPOSITORY_URI in .env.local to the ECR repository URI without a tag.' >&2; exit 1; }; \
+	docker image inspect "$(YOINK_IMAGE)" > /dev/null; \
+	registry=$${repository%%/*}; \
+	password=$$(aws ecr get-login-password); \
+	printf '%s' "$$password" | docker login --username AWS --password-stdin "$$registry"; \
+	docker tag "$(YOINK_IMAGE)" "$$repository:latest"; \
+	docker push "$$repository:latest"
 
 # Builds the API, prepares its database, and waits until the service is healthy.
 docker-start:
